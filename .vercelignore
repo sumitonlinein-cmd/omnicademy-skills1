@@ -1,0 +1,8 @@
+README.md
+SECURITY.md
+firestore.rules
+firestore.indexes.json
+firebase.json
+.firebaserc
+tests
+scripts

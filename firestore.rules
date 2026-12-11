@@ -1,0 +1,164 @@
+rules_version = '2';
+
+// Omnicademy Skills: Firestore security rules.
+//
+// Ideas behind these rules:
+//  - Nothing is allowed unless a rule below allows it (default deny).
+//  - An admin is someone who has a document in /admins/{their uid}. Only the Firebase console can create
+//    that document, so nobody can make themselves an admin from the website.
+//  - Students can only read and write their own documents, and only with a verified email address.
+//  - Quiz answers live in /keys (admins only). A student "passes" a quiz by creating an attempt document
+//    whose answers equal the key. The rule checks this on the server, so a pass cannot be faked from the browser.
+//  - Lesson text is in /lessons and needs a signed-in student with a verified email.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function onlyKeys(allowed) { return request.resource.data.keys().hasOnly(allowed); }
+    function hasKeys(required) { return request.resource.data.keys().hasAll(required); }
+    function ownsDoc() { return signedIn() && resource.data.uid == request.auth.uid; }
+
+    // ---- who is an admin (read your own entry only; nobody can write from the site) ----
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- student profile ----
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && onlyKeys(['name', 'cls', 'city', 'consent', 'consentAt', 'createdAt'])
+        && hasKeys(['name', 'cls', 'city', 'consent', 'consentAt', 'createdAt'])
+        && isStr(request.resource.data.name, 2, 60)
+        && request.resource.data.cls in ['8', '9', '10', '11', '12']
+        && isStr(request.resource.data.city, 2, 60)
+        && request.resource.data.consent == true
+        && request.resource.data.consentAt == request.time
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && request.auth.uid == uid
+        && onlyKeys(['name', 'cls', 'city', 'consent', 'consentAt', 'createdAt'])
+        && hasKeys(['name', 'cls', 'city', 'consent', 'consentAt', 'createdAt'])
+        && isStr(request.resource.data.name, 2, 60)
+        && request.resource.data.cls in ['8', '9', '10', '11', '12']
+        && isStr(request.resource.data.city, 2, 60)
+        && request.resource.data.consent == true
+        && request.resource.data.consentAt == resource.data.consentAt
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
+    }
+
+    // ---- courses: public overview only (published courses) ----
+    match /courses/{courseId} {
+      allow get, list: if resource.data.published == true || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- lessons: text, videos and questions WITHOUT answers ----
+    match /lessons/{courseId} {
+      allow get: if isAdmin()
+        || (verified() && get(/databases/$(database)/documents/courses/$(courseId)).data.published == true);
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- answer keys: admins only ----
+    match /keys/{courseId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---- quiz attempts: can only be created with the right answers ----
+    match /attempts/{attemptId} {
+      allow read: if ownsDoc() || isAdmin();
+      allow create: if verified()
+        && onlyKeys(['uid', 'courseId', 'key', 'answers', 'at'])
+        && hasKeys(['uid', 'courseId', 'key', 'answers', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && isStr(request.resource.data.courseId, 1, 60)
+        && isStr(request.resource.data.key, 1, 4)
+        && attemptId == request.auth.uid + '_' + request.resource.data.courseId + '_' + request.resource.data.key
+        && request.resource.data.at == request.time
+        && request.resource.data.answers is list
+        && request.resource.data.answers == get(/databases/$(database)/documents/keys/$(request.resource.data.courseId)).data.answerSets[request.resource.data.key];
+      allow update: if false;
+      allow delete: if ownsDoc() || isAdmin();
+    }
+
+    // ---- progress for levels that have no questions ----
+    match /progress/{progressId} {
+      allow read: if ownsDoc() || isAdmin();
+      allow create, update: if verified()
+        && onlyKeys(['uid', 'courseId', 'lessons', 'updatedAt'])
+        && hasKeys(['uid', 'courseId', 'lessons', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isStr(request.resource.data.courseId, 1, 60)
+        && progressId == request.auth.uid + '_' + request.resource.data.courseId
+        && request.resource.data.lessons is list
+        && request.resource.data.lessons.size() <= 60
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if ownsDoc() || isAdmin();
+    }
+
+    // ---- certificates ----
+    // Anyone who knows a certificate id can open it (that is how the verify page works). The id contains the
+    // student's random uid, so it cannot be guessed. A new certificate is always "pending" until an admin verifies it.
+    match /certificates/{certId} {
+      allow get: if true;
+      allow list: if ownsDoc() || isAdmin();
+      allow create: if verified()
+        && onlyKeys(['uid', 'name', 'courseId', 'courseTitle', 'levels', 'status', 'createdAt'])
+        && hasKeys(['uid', 'name', 'courseId', 'courseTitle', 'levels', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isStr(request.resource.data.name, 2, 60)
+        && isStr(request.resource.data.courseId, 1, 60)
+        && isStr(request.resource.data.courseTitle, 1, 120)
+        && request.resource.data.levels is int
+        && request.resource.data.levels >= 0 && request.resource.data.levels <= 100
+        && request.resource.data.status == 'pending'
+        && certId == request.auth.uid + '_' + request.resource.data.courseId
+        && request.resource.data.createdAt == request.time
+        && (get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.finalCount == 0
+            || exists(/databases/$(database)/documents/attempts/$(request.auth.uid + '_' + request.resource.data.courseId + '_F')));
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- feedback from signed-in students; only admins can read it ----
+    match /feedback/{feedbackId} {
+      allow create: if verified()
+        && onlyKeys(['uid', 'name', 'message', 'at'])
+        && hasKeys(['uid', 'name', 'message', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && isStr(request.resource.data.name, 0, 60)
+        && isStr(request.resource.data.message, 1, 1000)
+        && request.resource.data.at == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // ---- public website content, written by admins only ----
+    match /site/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /team/{memberId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /projects/{projectId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---- everything else is closed ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

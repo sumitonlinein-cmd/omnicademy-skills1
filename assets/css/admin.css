@@ -1,0 +1,7 @@
+/* Admin page only. The rest of the look comes from site.css. */
+.adminpage{background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,sans-serif}
+.gate{min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--stripe)}
+.gate[hidden],#app[hidden]{display:none}
+.adm{max-width:1000px;margin:0 auto;padding:22px 20px 90px}
+.ah small{color:var(--muted)}
+.atabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}

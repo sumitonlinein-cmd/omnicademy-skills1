@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin | Omnicademy Skills</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#04140F">
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/img/favicon.png">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/admin.css">
+<script type="module" src="/assets/js/admin.js"></script>
+</head>
+<body class="adminpage">
+<noscript><p class="ns">The admin panel needs JavaScript.</p></noscript>
+<div id="gate" class="gate">
+  <div class="acard">
+    <span class="ptag">Admin</span>
+    <h2 class="lt2">Sign in</h2>
+    <div class="f"><input id="gEmail" type="email" autocomplete="username" placeholder=" "><label>Email</label></div>
+    <div class="f"><input id="gPw" type="password" autocomplete="current-password" placeholder=" "><label>Password</label></div>
+    <p class="aerr" id="gErr" role="alert"></p>
+    <button class="abtn pri" id="gGo" type="button">Sign in</button>
+    <a href="#" class="forgot" id="gForgot">Forgot password?</a>
+  </div>
+</div>
+<div id="app" hidden>
+  <div class="adm">
+    <div class="ah"><b>Omnicademy admin</b>
+      <div class="acts"><small id="who"></small><button class="abtn" id="inst" type="button">Install admin app</button><a class="abtn" href="/">View site</a><button class="abtn" id="out" type="button">Sign out</button></div>
+    </div>
+    <div id="ast" class="fbs" role="status"></div>
+    <div class="atabs" id="tabs"></div>
+    <div id="pane"></div>
+  </div>
+</div>
+</body>
+</html>
