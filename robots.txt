@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /verify/
 
-Sitemap: https://YOUR-SITE.vercel.app/sitemap.xml
+Sitemap: https://omnicademy-skills1vv.vercel.app/sitemap.xml
